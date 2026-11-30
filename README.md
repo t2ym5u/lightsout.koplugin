@@ -14,6 +14,10 @@ neighbours: lit cells go dark and dark cells light up. Lit cells are black.
 ## Features
 
 - **Five sizes** — 5×5 to 9×9
+- **Three-state lights** (option) — off → dim → lit → off, solved mod 3
+- **Eight boards** — square, hexagons (six neighbours), square or hexagons
+  with connected edges (the board wraps round), and cross, ring, diamond
+  and hexagon shapes
 - **Always solvable** — each puzzle is made by pressing random cells of a
   dark board
 - **Three difficulty levels** — Easy and Medium press a few random cells

@@ -29,7 +29,11 @@ Switch every light off.
 
 Tapping a cell switches it and its four neighbours (above, below, left and right): lit cells go dark, dark cells light up. Lit cells are black.
 
-Every puzzle can be solved. The status line shows the optimal number of presses for this board; pressing a cell twice does nothing, and the order of presses never matters.
+Other boards (menu, Board): on hexagons a cell has six neighbours. With connected edges (dashed frame), the board wraps round: a cell on an edge also touches the cell facing it on the opposite edge. Cross, ring, diamond and hexagon boards leave some cells out; the hexagon's side is the size minus 2.
+
+Three states (menu, Lights): each press moves a light one step along off → dim (grey) → lit (black) → off. Pressing a cell three times does nothing; a cell of the solution may need two presses (two rings).
+
+Every puzzle can be solved. The status line shows the optimal number of presses for this board; with on and off lights, pressing a cell twice does nothing, and the order of presses never matters.
 
 Hint shows a cell to press next on an optimal path. Show solution marks every cell of that path with a ring.
 ]])
@@ -41,12 +45,28 @@ Lights Out — Règles
 
 Toucher une case l'inverse, ainsi que ses quatre voisines (au-dessus, en dessous, à gauche et à droite) : les cases allumées s'éteignent, les cases éteintes s'allument. Les cases allumées sont noires.
 
-Chaque puzzle a une solution. La ligne d'état indique le nombre optimal d'appuis pour cette grille ; appuyer deux fois sur une case ne change rien, et l'ordre des appuis n'a pas d'importance.
+Autres plateaux (menu, Plateau) : sur les hexagones, une case a six voisines. Avec les bords reliés (cadre en pointillés), le plateau fait le tour : une case du bord touche aussi celle qui lui fait face sur le bord opposé. Les plateaux en croix, anneau, losange et hexagone laissent des cases de côté ; le côté de l'hexagone vaut la taille moins 2.
+
+Trois états (menu, Lumières) : chaque appui fait avancer une lumière d'un cran : éteinte → faible (grise) → allumée (noire) → éteinte. Appuyer trois fois sur une case ne change rien ; une case de la solution peut demander deux appuis (deux cercles).
+
+Chaque puzzle a une solution. La ligne d'état indique le nombre optimal d'appuis pour cette grille ; avec des lumières allumées ou éteintes, appuyer deux fois sur une case ne change rien, et l'ordre des appuis n'a pas d'importance.
 
 Astuce indique une case à toucher sur un chemin optimal. Voir la solution marque d'un cercle chaque case de ce chemin.
 ]]
 
 local LightsOutScreen = ScreenBase:extend{}
+
+-- Menu labels of the board variants (LightsOutBoard.VARIANTS ids).
+local VARIANT_LABELS = {
+    square      = _("Square"),
+    square_wrap = _("Square, connected edges"),
+    cross       = _("Cross"),
+    ring        = _("Ring"),
+    diamond     = _("Diamond"),
+    hex         = _("Hexagons"),
+    hex_wrap    = _("Hexagons, connected edges"),
+    hexagon     = _("Hexagon"),
+}
 
 -- A hint here is a press, not a value to fill in.
 function LightsOutScreen:describeHintStep(step, level)
@@ -62,12 +82,25 @@ end
 
 function LightsOutScreen:init()
     local state = self.plugin:loadState()
-    local n     = self.plugin:getSetting("grid_n", LightsOutBoard.DEFAULT_N)
-    self.board  = LightsOutBoard:new{ n = n }
+    self.board  = self:newBoard()
     if not self.board:load(state) then
         self.board:generate(self.plugin:getSetting("difficulty", "easy"))
     end
     ScreenBase.init(self)
+end
+
+-- Every board the menu offers, for the Daily Challenge's board of the day.
+local VARIANT_IDS = {}
+for _, v in ipairs(LightsOutBoard.VARIANTS) do VARIANT_IDS[#VARIANT_IDS + 1] = v.id end
+
+-- An empty board of the size and variant chosen in the menu; in the Daily
+-- Challenge, the day's board (the same for everyone; see dailyPick).
+function LightsOutScreen:newBoard()
+    return LightsOutBoard:new{
+        n       = self.plugin:getSetting("grid_n", LightsOutBoard.DEFAULT_N),
+        variant = self:dailyPick(VARIANT_IDS) or self.plugin:getSetting("variant", "square"),
+        states  = self.plugin:getSetting("states", 2),
+    }
 end
 
 function LightsOutScreen:serializeState()
@@ -86,6 +119,8 @@ function LightsOutScreen:buildLayout()
             { text = _("New game"),              callback = function() self:onNewGame() end },
             self:makeDailyButtonConfig(),
             { text = self:getSizeButtonText(),   callback = function() self:openSizeMenu() end },
+            { text = self:getVariantButtonText(), callback = function() self:openVariantMenu() end },
+            { text = self:getStatesButtonText(), callback = function() self:openStatesMenu() end },
             { text = self:getDiffButtonText(),   callback = function() self:openDifficultyMenu() end },
             { text = self:getRevealButtonText(), callback = function() self:toggleSolution() end },
             { text = _("Restart"),               callback = function() self:onRestart() end },
@@ -110,11 +145,11 @@ function LightsOutScreen:buildLayout()
     local frame_pad   = Size.padding.large
     local frame_extra = 2 * (frame_pad + Size.border.window)
     local budget_w, budget_h = self:getBoardBudget(title_bar, controls)
-    self.board_widget = LightsOutBoardWidget:new{
-        board        = self.board,
-        max_size     = math.min(budget_w, budget_h) - frame_extra,
+    self.board_widget = LightsOutBoardWidget.forBoard(self.board, {
+        max_w        = budget_w - frame_extra,
+        max_h        = budget_h - frame_extra,
         onCellAction = function(r, c) self:onCellAction(r, c) end,
-    }
+    })
     local board_frame = FrameContainer:new{
         padding = frame_pad,
         margin  = 0,
@@ -155,7 +190,8 @@ end
 
 -- Fewest moves per size, only for rounds played without hints.
 function LightsOutScreen:bestKey()
-    return "best_moves_" .. self.board.n .. "_" .. self.board.difficulty
+    local v = self.board:variantKey()
+    return "best_moves_" .. self.board.n .. "_" .. self.board.difficulty .. (v ~= "" and "_" .. v or "")
 end
 
 function LightsOutScreen:recordWin()
@@ -172,8 +208,7 @@ end
 
 function LightsOutScreen:onNewGame()
     local diff = self.plugin:getSetting("difficulty", "easy")
-    local n    = self.plugin:getSetting("grid_n", LightsOutBoard.DEFAULT_N)
-    self.board = LightsOutBoard:new{ n = n }
+    self.board = self:newBoard()
     self.board:generate(diff)
     self.hint_cell = nil
     self.plugin:saveState(self.board:serialize())
@@ -237,6 +272,39 @@ function LightsOutScreen:openSizeMenu()
     }
 end
 
+function LightsOutScreen:openVariantMenu()
+    local items = {}
+    for _, v in ipairs(LightsOutBoard.VARIANTS) do
+        items[#items + 1] = { id = v.id, text = VARIANT_LABELS[v.id] }
+    end
+    MenuHelper.openPickerMenu{
+        title      = _("Board"),
+        items      = items,
+        current_id = self.board:variantId(),
+        parent     = self,
+        on_select  = function(id)
+            self.plugin:saveSetting("variant", id)
+            self:onNewGame()
+        end,
+    }
+end
+
+function LightsOutScreen:openStatesMenu()
+    MenuHelper.openPickerMenu{
+        title      = _("Lights"),
+        items      = {
+            { id = 2, text = _("On and off") },
+            { id = 3, text = _("Three states: off, dim, lit") },
+        },
+        current_id = self.board.states,
+        parent     = self,
+        on_select  = function(id)
+            self.plugin:saveSetting("states", id)
+            self:onNewGame()
+        end,
+    }
+end
+
 function LightsOutScreen:openDifficultyMenu()
     MenuHelper.openDifficultyMenu{
         current   = self.plugin:getSetting("difficulty", "easy"),
@@ -254,6 +322,24 @@ end
 
 function LightsOutScreen:getSizeButtonText()
     return T(_("Size: %1"), T("%1×%1", self.board.n))
+end
+
+function LightsOutScreen:getVariantButtonText()
+    return T(_("Board: %1"), VARIANT_LABELS[self.board:variantId()])
+end
+
+function LightsOutScreen:getStatesButtonText()
+    return self.board.states == 3 and _("Lights: three states") or _("Lights: on and off")
+end
+
+-- Short name of a non-classic board for the status line, or nil.
+function LightsOutScreen:getVariantStatus()
+    local id = self.board:variantId()
+    local name = id ~= "square" and VARIANT_LABELS[id] or nil
+    if self.board.states == 3 then
+        return name and T(_("%1, three states"), name) or _("Three states")
+    end
+    return name
 end
 
 function LightsOutScreen:getDiffLabel()
@@ -286,7 +372,7 @@ function LightsOutScreen:updateStatus(msg)
         local _plan, left = board:getPlan()
         status = self:joinStatus(
             T("%1×%1", board.n),
-            not board:isShowingSolution() and self:getDiffLabel() or nil,
+            not board:isShowingSolution() and (self:getVariantStatus() or self:getDiffLabel()) or nil,
             T(_("Moves: %1"), board.moves),
             T(_("Optimal: %1"), board.par),
             board:isShowingSolution() and T(_("Presses left: %1"), left) or nil)

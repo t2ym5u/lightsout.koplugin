@@ -2,6 +2,28 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.1.0] - 2026-11-30
+
+### Added
+- Board menu: hexagons (six neighbours per cell), connected edges (a cell
+  on one edge also touches the one facing it on the opposite edge; dashed
+  frame), and cross, ring, diamond and hexagon boards that leave some cells
+  out. Every variant keeps solvable boards, the optimal press count, Hint
+  and Show solution. Best scores are kept per variant.
+- Lights menu: three states. A press moves each light one step along
+  off -> dim (grey) -> lit (black) -> off, on every board; the optimal plan
+  is solved mod 3 (a cell may need two presses, shown with two rings), Undo
+  takes a press back, best scores are kept apart.
+- Daily Challenge: the board of the day is the same for everyone, one of
+  the menu's boards after the other from day to day (size and difficulty
+  stay yours); on a day that falls on the classic board, the grid is the
+  one it always was.
+- Needs game-common 1.22.0 (grid_topology, hex_grid, hex_widget_base,
+  DailySeed.pick).
+
+### Changed
+- The classic square board is dealt as before.
+
 ## [1.0.11] - 2026-11-24
 
 ### Changed
