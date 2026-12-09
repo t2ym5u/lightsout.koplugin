@@ -75,10 +75,13 @@ function LightsOutBoardWidget:paintTo(bb, x, y)
     local cell  = self.cell_w
     local gap   = math.max(3, math.floor(cell * 0.07))
     local plan  = board:isShowingSolution() and board:getPlan() or nil
+    -- Outline of the unlit cells and of a wrapped board (Display setting:
+    -- thick grid lines).
+    local edge  = self:lineWidth(math.max(1, math.floor(gap / 2)))
 
     bb:paintRect(x, y, rect.w, rect.h, C_BG)
     if board.wrap then
-        dashedFrame(bb, x, y, rect.w, rect.h, math.max(1, math.floor(gap / 2)),
+        dashedFrame(bb, x, y, rect.w, rect.h, edge,
             math.max(4, math.floor(cell / 6)), C_INK)
     end
 
@@ -93,7 +96,7 @@ function LightsOutBoardWidget:paintTo(bb, x, y)
                     bb:paintRect(x0, y0, s, s, litColor(lit))
                 else
                     bb:paintRect(x0, y0, s, s, C_OFF)
-                    frame(bb, x0, y0, s, s, math.max(1, math.floor(gap / 2)), C_EDGE)
+                    frame(bb, x0, y0, s, s, edge, C_EDGE)
                 end
                 if plan and plan[r][c] then
                     local rad = math.floor(s * 0.22)
@@ -148,7 +151,7 @@ function LightsOutHexWidget:paintTo(bb, x, y)
     local s   = L.s
     local gap = math.max(2, math.floor(s * 0.09))
     local inner = s - gap
-    local edge  = math.max(1, math.floor(gap / 2))
+    local edge  = self:lineWidth(math.max(1, math.floor(gap / 2)))  -- Display setting
     local plan  = board:isShowingSolution() and board:getPlan() or nil
 
     if board.wrap then
