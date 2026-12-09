@@ -184,6 +184,24 @@ function LightsOutScreen:onCellAction(r, c)
     self:updateStatus()
 end
 
+-- Records (game-common's puzzle_stats.lua): nil until the player solves the
+-- puzzle; the time comes from the board's timer, and a hint or the solution
+-- shown keeps it out of the records. A board other than the classic one is
+-- recorded under its name (an English msgid), not its size.
+local VARIANT_MSGID = {
+    square_wrap = "Square, connected edges", cross = "Cross", ring = "Ring",
+    diamond = "Diamond", hex = "Hexagons", hex_wrap = "Hexagons, connected edges",
+    hexagon = "Hexagon",
+}
+
+function LightsOutScreen:solveRecord()
+    local board = self.board
+    if not board:isSolved() then return nil end
+    local size = VARIANT_MSGID[board:variantId()] or T("%1×%1", board.n)
+    if board.states == 3 and size == T("%1×%1", board.n) then size = "Three states" end
+    return { size = size, level = board.difficulty }
+end
+
 function LightsOutScreen:isRoundOver()
     return self.board:isSolved()
 end
