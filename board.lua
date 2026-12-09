@@ -30,6 +30,7 @@ local function lrequire(name)
 end
 
 local UndoStack = require("undo_stack")
+
 local Timer     = require("timer")
 local Hint      = require("hint")
 local Topology  = require("grid_topology")
@@ -47,6 +48,17 @@ local SHAPES = {
     square = { "rectangle", "cross", "ring", "diamond" },
     hex    = { "rectangle", "hexagon" },
 }
+
+-- The undo stack is saved with the game, so it is bounded like the rest of
+-- the fleet's. Saves from before the bound may hold more moves: keep the
+-- most recent UNDO_MAX.
+local UNDO_MAX = 200
+local function recentUndo(list)
+    if type(list) ~= "table" or #list <= UNDO_MAX then return list end
+    local out = {}
+    for i = #list - UNDO_MAX + 1, #list do out[#out + 1] = list[i] end
+    return out
+end
 
 -- The boards offered in the menu, in menu order: id -> grid, shape, wrap.
 local VARIANTS = {
@@ -131,7 +143,7 @@ function LightsOutBoard:new(opts)
         hints_used    = 0,
         show_solution = false,
         selected      = nil,
-        undo_stack    = UndoStack:new(),
+        undo_stack    = UndoStack:new({ max_size = UNDO_MAX }),
         timer         = Timer:new(),
         _plan_key     = nil,   -- cache for getPlan()
         _plan         = nil,
@@ -453,7 +465,7 @@ function LightsOutBoard:load(data)
     self._plan_key     = nil
     self.timer         = Timer:new()
     if data.timer then self.timer:load(data.timer) end
-    self.undo_stack:load(data.undo)
+    self.undo_stack:load(recentUndo(data.undo))
     return true
 end
 
